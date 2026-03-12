@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="es" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberBook Pro</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&amp;family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+  
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBX4lvv7mSwLTiD9osoypOMziWazBfVge4",
+      authDomain: "barberia-77b7b.firebaseapp.com",
+      projectId: "barberia-77b7b",
+      storageBucket: "barberia-77b7b.firebasestorage.app",
+      messagingSenderId: "192716900671",
+      appId: "1:192716900671:web:2e4ac5548558242b83eb8a",
+      measurementId: "G-9X5K3JQE46"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Exportamos las funciones de Firebase globalmente para usarlas en los scripts
+    window.firebaseDB = {
+      db, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where
+    };
+  </script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bark: { 900: '#1a1a1a', 800: '#242424', 700: '#2d2d2d', 600: '#3a3a3a' },
+            gold: { 400: '#d4a855', 500: '#c9973f', 600: '#b8862e' },
+            cream: '#f5f0e8'
+          },
+          fontFamily: {
+            display: ['Playfair Display', 'serif'],
+            sans: ['Inter', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    .glass-card {
+      background: linear-gradient(135deg, rgba(45, 45, 45, 0.9) 0%, rgba(36, 36, 36, 0.95) 100%);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(212, 168, 85, 0.2);
+    }
+    .gold-glow { box-shadow: 0 0 20px rgba(212, 168, 85, 0.3), 0 0 40px rgba(212, 168, 85, 0.1); }
+    .fade-in { animation: fadeIn 0.3s ease-out forwards; }
+    .slide-up { animation: slideUp 0.4s ease-out forwards; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .time-slot:hover { transform: scale(1.05); }
+    .time-slot.selected { background: linear-gradient(135deg, #d4a855 0%, #b8862e 100%); }
+    .barber-card:hover { border-color: rgba(212, 168, 85, 0.5); }
+    .barber-card.selected { border-color: #d4a855; background: rgba(212, 168, 85, 0.1); }
+    body { box-sizing: border-box; }
+  </style>
+ </head>
+ <body class="h-full bg-bark-900 font-sans text-cream overflow-auto">
+  <div id="app" class="h-full w-full">
+   
+   <div id="login-screen" class="h-full w-full flex flex-col">
+    <div class="flex-1 flex flex-col justify-center items-center p-6">
+     <div class="mb-8 text-center fade-in">
+      <div class="w-24 h-24 mx-auto mb-4 rounded-full bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center gold-glow">
+       <svg class="w-14 h-14 text-bark-900" fill="currentColor" viewbox="0 0 24 24"><path d="M20 7.5V6a2 2 0 00-2-2H6a2 2 0 00-2 2v1.5a2.5 2.5 0 000 5V14a2 2 0 002 2h1v4l3-3h6a2 2 0 002-2v-1.5a2.5 2.5 0 000-5zM8 11a1 1 0 110-2 1 1 0 010 2zm4 0a1 1 0 110-2 1 1 0 010 2zm4 0a1 1 0 110-2 1 1 0 010 2z" /></svg>
+      </div>
+      <h1 class="font-display text-3xl font-bold text-gold-400">BarberBook Pro</h1>
+      <p class="text-cream/60 mt-2">Tu estilo, tu tiempo</p>
+     </div>
+     
+     <div class="w-full max-w-sm glass-card rounded-2xl p-6 slide-up">
+      <h2 class="text-xl font-semibold mb-6 text-center">Iniciar Sesión</h2>
+      
+      <div id="login-form" class="space-y-4">
+       <div><label class="block text-sm text-cream/70 mb-2">Usuario</label> <input type="text" id="login-username" placeholder="Tu usuario" class="w-full px-4 py-3 bg-bark-800 border border-bark-600 rounded-xl text-cream placeholder-cream/40 focus:outline-none focus:border-gold-400"></div>
+       <div><label class="block text-sm text-cream/70 mb-2">Contraseña</label> <input type="password" id="login-password" placeholder="••••••" class="w-full px-4 py-3 bg-bark-800 border border-bark-600 rounded-xl text-cream placeholder-cream/40 focus:outline-none focus:border-gold-400"></div>
+       <div id="login-error" class="text-red-400 text-sm hidden"></div>
+       <button onclick="login()" class="w-full py-3 bg-gradient-to-r from-gold-400 to-gold-600 text-bark-900 font-semibold rounded-xl hover:from-gold-500 hover:to-gold-600 transition-all"> Iniciar Sesión </button> 
+       <button onclick="switchToRegister()" class="w-full py-3 bg-bark-700 border border-gold-400/50 text-gold-400 font-semibold rounded-xl hover:bg-bark-600 transition-all"> Crear Cuenta </button>
+      </div>
+      
+      <div id="register-form" class="space-y-4 hidden">
+       <div><label class="block text-sm text-cream/70 mb-2">Usuario</label> <input type="text" id="register-username" placeholder="Elige tu usuario" class="w-full px-4 py-3 bg-bark-800 border border-bark-600 rounded-xl text-cream placeholder-cream/40 focus:outline-none focus:border-gold-400"></div>
+       <div><label class="block text-sm text-cream/70 mb-2">Nombre Completo</label> <input type="text" id="register-fullname" placeholder="Tu nombre" class="w-full px-4 py-3 bg-bark-800 border border-bark-600 rounded-xl text-cream placeholder-cream/40 focus:outline-none focus:border-gold-400"></div>
+       <div><label class="block text-sm text-cream/70 mb-2">Teléfono</label> <input type="tel" id="register-phone" placeholder="Tu teléfono" class="w-full px-4 py-3 bg-bark-800 border border-bark-600 rounded-xl text-cream placeholder-cream/40 focus:outline-none focus:border-gold-400"></div>
+       <div><label class="block text-sm text-cream/70 mb-2">Contraseña</label> <input type="password" id="register-password" placeholder="••••••" class="w-full px-4 py-3 bg-bark-800 border border-bark-600 rounded-xl text-cream placeholder-cream/40 focus:outline-none focus:border-gold-400"></div>
+       <div id="register-error" class="text-red-400 text-sm hidden"></div>
+       <div class="flex gap-3 mt-2">
+        <button onclick="switchToLogin()" class="flex-1 py-3 bg-bark-700 border border-gold-400/50 text-gold-400 font-semibold rounded-xl hover:bg-bark-600"> Atrás </button> 
+        <button onclick="register()" class="flex-1 py-3 bg-gradient-to-r from-gold-400 to-gold-600 text-bark-900 font-semibold rounded-xl hover:from-gold-500 hover:to-gold-600"> Registrarse </button>
+       </div>
+      </div>
+     </div>
+    </div>
+   </div>
+
+   <div id="client-dashboard" class="h-full w-full flex flex-col hidden">
+    <header class="bg-bark-800 border-b border-bark-700 px-4 py-4">
+     <div class="flex items-center justify-between">
+      <div>
+       <p class="text-cream/60 text-sm">Bienvenido</p>
+       <h1 class="font-display text-xl font-semibold text-gold-400" id="client-name">Cliente</h1>
+      </div>
+      <div class="flex items-center gap-3">
+       <div class="text-right">
+        <p class="text-xs text-cream/50">Puntos</p>
+        <p class="text-gold-400 font-bold" id="loyalty-points">0/10</p>
+       </div>
+       <button onclick="logout()" class="p-2 bg-bark-700 rounded-full hover:bg-bark-600"><svg class="w-5 h-5 text-cream/70" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg></button>
+      </div>
+     </div>
+    </header>
+    
+    <nav class="bg-bark-800 px-4 py-2">
+     <div class="flex gap-2">
+      <button onclick="showClientTab('booking')" id="tab-booking" class="flex-1 py-2 px-4 rounded-lg bg-gold-400 text-bark-900 font-medium text-sm transition-all"> Nueva Cita </button> 
+      <button onclick="showClientTab('appointments')" id="tab-appointments" class="flex-1 py-2 px-4 rounded-lg bg-bark-700 text-cream/70 font-medium text-sm transition-all hover:bg-bark-600"> Mis Citas </button>
+     </div>
+    </nav>
+
+    <div id="booking-section" class="flex-1 overflow-auto p-4 space-y-6">
+     <div id="service-step" class="slide-up">
+      <h3 class="font-display text-lg font-semibold mb-4 flex items-center gap-2"><span class="w-6 h-6 bg-gold-400 text-bark-900 rounded-full flex items-center justify-center text-xs font-bold">1</span> Selecciona Servicio</h3>
+      <div class="grid grid-cols-2 gap-3" id="services-grid"></div>
+     </div>
+     
+     <div id="barber-step" class="slide-up hidden">
+      <h3 class="font-display text-lg font-semibold mb-4 flex items-center gap-2"><span class="w-6 h-6 bg-gold-400 text-bark-900 rounded-full flex items-center justify-center text-xs font-bold">2</span> Elige Barbero</h3>
+      <div class="space-y-3" id="barbers-list"></div>
+     </div>
+     
+     <div id="date-step" class="slide-up hidden">
+      <h3 class="font-display text-lg font-semibold mb-4 flex items-center gap-2"><span class="w-6 h-6 bg-gold-400 text-bark-900 rounded-full flex items-center justify-center text-xs font-bold">3</span> Selecciona Fecha</h3>
+      <div class="flex gap-3 overflow-x-auto pb-3 scrollbar-hide" id="date-selector"></div>
+     </div>
+     
+     <div id="time-step" class="slide-up hidden">
+      <h3 class="font-display text-lg font-semibold mb-4 flex items-center gap-2"><span class="w-6 h-6 bg-gold-400 text-bark-900 rounded-full flex items-center justify-center text-xs font-bold">4</span> Selecciona Hora</h3>
+      <div class="grid grid-cols-4 gap-2" id="time-slots"></div>
+     </div>
+     
+     <div id="booking-summary" class="glass-card rounded-2xl p-4 hidden">
+      <h3 class="font-display text-lg font-semibold mb-4 text-gold-400">Resumen</h3>
+      <div class="space-y-3 text-sm">
+       <div class="flex justify-between"><span class="text-cream/60">Servicio:</span> <span id="summary-service" class="font-medium">-</span></div>
+       <div class="flex justify-between"><span class="text-cream/60">Barbero:</span> <span id="summary-barber" class="font-medium">-</span></div>
+       <div class="flex justify-between"><span class="text-cream/60">Fecha:</span> <span id="summary-date" class="font-medium">-</span></div>
+       <div class="flex justify-between"><span class="text-cream/60">Hora:</span> <span id="summary-time" class="font-medium">-</span></div>
+       <div class="flex justify-between pt-3 border-t border-bark-600"><span class="text-cream/60">Total:</span> <span id="summary-price" class="text-gold-400 font-bold text-lg">$0</span></div>
+      </div>
+      <button onclick="confirmBooking()" id="confirm-btn" class="w-full mt-4 py-4 bg-gradient-to-r from-gold-400 to-gold-600 text-bark-900 font-bold rounded-xl hover:from-gold-500"> ✂️ Confirmar Cita </button>
+     </div>
+    </div>
+
+    <div id="appointments-section" class="flex-1 overflow-auto p-4 hidden">
+     <div id="client-appointments" class="space-y-3"></div>
+     <div id="no-appointments" class="text-center py-12 hidden">
+      <p class="text-cream/50">No tienes citas programadas</p>
+      <button onclick="showClientTab('booking')" class="mt-4 text-gold-400 underline">Reservar una cita</button>
+     </div>
+    </div>
+   </div>
+
+   <div id="barber-dashboard" class="h-full w-full flex flex-col hidden">
+    <header class="bg-bark-800 border-b border-bark-700 px-4 py-4">
+     <div class="flex items-center justify-between">
+      <div>
+       <p class="text-cream/60 text-sm">Panel del Barbero</p>
+       <h1 class="font-display text-xl font-semibold text-gold-400" id="barber-name">Admin</h1>
+      </div>
+      <button onclick="logout()" class="p-2 bg-bark-700 rounded-full hover:bg-bark-600"><svg class="w-5 h-5 text-cream/70" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg></button>
+     </div>
+    </header>
+    
+    <div class="p-4 grid grid-cols-3 gap-3">
+     <div class="glass-card rounded-xl p-3 text-center"><p class="text-2xl font-bold text-gold-400" id="today-appointments">0</p><p class="text-xs text-cream/60">Citas Hoy</p></div>
+     <div class="glass-card rounded-xl p-3 text-center"><p class="text-2xl font-bold text-green-400" id="today-earnings">$0</p><p class="text-xs text-cream/60">Ingresos Hoy</p></div>
+     <div class="glass-card rounded-xl p-3 text-center"><p class="text-2xl font-bold text-blue-400" id="pending-count">0</p><p class="text-xs text-cream/60">Pendientes</p></div>
+    </div>
+
+    <nav class="px-4 py-2">
+     <div class="flex gap-2">
+      <button onclick="showBarberTab('schedule')" id="barber-tab-schedule" class="flex-1 py-2 px-4 rounded-lg bg-gold-400 text-bark-900 font-medium text-sm transition-all"> Agenda </button> 
+      <button onclick="showBarberTab('settings')" id="barber-tab-settings" class="flex-1 py-2 px-4 rounded-lg bg-bark-700 text-cream/70 font-medium text-sm transition-all hover:bg-bark-600"> Horarios </button> 
+      <button onclick="showBarberTab('users')" id="barber-tab-users" class="flex-1 py-2 px-4 rounded-lg bg-bark-700 text-cream/70 font-medium text-sm transition-all hover:bg-bark-600"> Usuarios </button>
+     </div>
+    </nav>
+
+    <div id="barber-schedule-section" class="flex-1 overflow-auto p-4">
+     <h3 class="font-display text-lg font-semibold mb-4">Citas del Día</h3>
+     <div id="barber-appointments" class="space-y-3"></div>
+     <div id="no-barber-appointments" class="text-center py-12 hidden"><p class="text-cream/50">No hay citas para hoy</p></div>
+    </div>
+
+    <div id="barber-settings-section" class="flex-1 overflow-auto p-4 hidden">
+     <h3 class="font-display text-lg font-semibold mb-4">Gestión de Horarios</h3>
+     <div class="glass-card rounded-xl p-4 mb-4">
+      <h4 class="font-semibold mb-3 text-gold-400">Horario de Trabajo</h4>
+      <div class="grid grid-cols-2 gap-3">
+       <div><label class="text-xs text-cream/60">Hora Inicio</label> <select id="start-hour" onchange="renderTimeSlots()" class="w-full mt-1 px-3 py-2 bg-bark-800 border border-bark-600 rounded-lg text-cream"> <option value="8">8:00 AM</option> <option value="9" selected>9:00 AM</option> <option value="10">10:00 AM</option> </select></div>
+       <div><label class="text-xs text-cream/60">Hora Fin</label> <select id="end-hour" onchange="renderTimeSlots()" class="w-full mt-1 px-3 py-2 bg-bark-800 border border-bark-600 rounded-lg text-cream"> <option value="18">6:00 PM</option> <option value="19">7:00 PM</option> <option value="20" selected>8:00 PM</option> </select></div>
+      </div>
+     </div>
+     <div class="glass-card rounded-xl p-4 mb-4">
+      <h4 class="font-semibold mb-3 text-gold-400">Hora de Almuerzo</h4>
+      <div class="grid grid-cols-2 gap-3">
+       <div><label class="text-xs text-cream/60">Desde</label> <select id="lunch-start" onchange="renderTimeSlots()" class="w-full mt-1 px-3 py-2 bg-bark-800 border border-bark-600 rounded-lg text-cream"> <option value="13" selected>1:00 PM</option> <option value="14">2:00 PM</option> </select></div>
+       <div><label class="text-xs text-cream/60">Hasta</label> <select id="lunch-end" onchange="renderTimeSlots()" class="w-full mt-1 px-3 py-2 bg-bark-800 border border-bark-600 rounded-lg text-cream"> <option value="14" selected>2:00 PM</option> <option value="15">3:00 PM</option> </select></div>
+      </div>
+     </div>
+     <div class="glass-card rounded-xl p-4">
+      <h4 class="font-semibold mb-3 text-gold-400">Bloquear Horarios (Hoy)</h4>
+      <p class="text-xs text-cream/60 mb-3">Marca las horas que no estarás disponible</p>
+      <div class="grid grid-cols-4 gap-2" id="block-times"></div>
+     </div>
+    </div>
+
+    <div id="barber-users-section" class="flex-1 overflow-auto p-4 hidden">
+     <h3 class="font-display text-lg font-semibold mb-4">Gestión de Usuarios</h3>
+     <div class="glass-card rounded-xl p-4 mb-6">
+      <h4 class="font-semibold mb-4 text-gold-400">Registrar Nuevo Cliente</h4>
+      <div class="space-y-3">
+       <div><input type="text" id="new-user-fullname" placeholder="Nombre completo" class="w-full px-3 py-2 bg-bark-800 border border-bark-600 rounded-lg text-cream"></div>
+       <div><input type="tel" id="new-user-phone" placeholder="Teléfono" class="w-full px-3 py-2 bg-bark-800 border border-bark-600 rounded-lg text-cream"></div>
+       <div><input type="text" id="new-user-input" placeholder="Usuario" class="w-full px-3 py-2 bg-bark-800 border border-bark-600 rounded-lg text-cream"></div>
+       <div><input type="password" id="new-pass-input" placeholder="Contraseña" class="w-full px-3 py-2 bg-bark-800 border border-bark-600 rounded-lg text-cream"></div>
+       <button onclick="createNewUser()" class="w-full py-3 bg-gradient-to-r from-gold-400 to-gold-600 text-bark-900 font-semibold rounded-lg"> Registrar Usuario </button>
+      </div>
+     </div>
+     <h4 class="font-semibold mb-3 text-gold-400">Clientes Registrados</h4>
+     <div id="users-list" class="space-y-3"></div>
+     <div id="no-users" class="text-center py-12 hidden"><p class="text-cream/50">No hay usuarios</p></div>
+    </div>
+   </div>
+
+   <div id="success-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 hidden z-50">
+    <div class="glass-card rounded-2xl p-6 max-w-sm w-full text-center slide-up">
+     <h3 class="font-display text-xl font-bold text-gold-400 mb-2">¡Completado!</h3>
+     <p class="text-cream/70 text-sm mb-4">La acción se realizó exitosamente en la base de datos.</p>
+     <div id="loyalty-reward" class="bg-gold-400/20 rounded-xl p-3 mb-4 hidden">
+      <p class="text-gold-400 font-bold">🎉 ¡Corte Gratis!</p>
+     </div>
+     <button onclick="closeModals()" class="w-full py-3 bg-gold-400 text-bark-900 font-bold rounded-xl"> Entendido </button>
+    </div>
+   </div>
+
+   <div id="cancel-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 hidden z-50">
+    <div class="glass-card rounded-2xl p-6 max-w-sm w-full text-center slide-up">
+     <h3 class="font-display text-xl font-bold text-cream mb-2">¿Cancelar Cita?</h3>
+     <p class="text-cream/70 text-sm mb-4">Esta acción no se puede deshacer.</p>
+     <div class="flex gap-3">
+      <button onclick="closeModals()" class="flex-1 py-3 bg-bark-700 text-cream font-medium rounded-xl"> No, mantener </button> 
+      <button onclick="confirmCancelAppointment()" class="flex-1 py-3 bg-red-500 text-white font-medium rounded-xl"> Sí, cancelar </button>
+     </div>
+    </div>
+   </div>
+
+  </div>
+
+  <script>
+    // ==================== CONFIG & STATE ====================
+    let currentUser = null;
+    let allAppointments = [];
+    let registeredUsers = [];
+    
+    let selectedService = null;
+    let selectedBarber = null;
+    let selectedDate = null;
+    let selectedTime = null;
+    let appointmentToCancel = null;
+    let blockedTimes = [];
+    
+    const ADMIN_USERNAME = 'admin';
+    const ADMIN_PASSWORD = 'admin';
+
+    const services = [
+      { id: 'corte', name: 'Corte Clásico', price: 150, duration: 30, icon: '✂️' },
+      { id: 'barba', name: 'Arreglo de Barba', price: 100, duration: 20, icon: '🧔' },
+      { id: 'cejas', name: 'Diseño de Cejas', price: 50, duration: 15, icon: '👁️' },
+      { id: 'combo', name: 'Corte + Barba', price: 220, duration: 45, icon: '💈' }
+    ];
+
+    const barbers = [
+      { id: 'carlos', name: 'Carlos Mendoza', specialty: 'Cortes Clásicos', avatar: '👨‍🦱', rating: 4.9 },
+      { id: 'miguel', name: 'Miguel Ángel', specialty: 'Barbas & Diseño', avatar: '🧑‍🦰', rating: 4.8 }
+    ];
+
+    // ==================== FIREBASE DATA SYNC ====================
+    async function loadDataFromFirebase() {
+      if(!window.firebaseDB) return;
+      const { db, collection, getDocs } = window.firebaseDB;
+      
+      try {
+        // Cargar Usuarios
+        const usersSnap = await getDocs(collection(db, "users"));
+        registeredUsers = usersSnap.docs.map(doc => ({ ...doc.data(), fb_id: doc.id }));
+        
+        // Cargar Citas
+        const apptSnap = await getDocs(collection(db, "appointments"));
+        allAppointments = apptSnap.docs.map(doc => ({ ...doc.data(), fb_id: doc.id }));
+      } catch (e) {
+        console.error("Error al cargar datos desde Firebase:", e);
+      }
+    }
+
+    // ==================== AUTH ====================
+    function switchToLogin() {
+      document.getElementById('login-form').classList.remove('hidden');
+      document.getElementById('register-form').classList.add('hidden');
+    }
+
+    function switchToRegister() {
+      document.getElementById('login-form').classList.add('hidden');
+      document.getElementById('register-form').classList.remove('hidden');
+    }
+
+    async function register() {
+      const username = document.getElementById('register-username').value.trim();
+      const fullname = document.getElementById('register-fullname').value.trim();
+      const phone = document.getElementById('register-phone').value.trim();
+      const password = document.getElementById('register-password').value.trim();
+      const errorEl = document.getElementById('register-error');
+
+      if (!username || !password || !fullname) {
+        errorEl.textContent = 'Completa los campos obligatorios';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
+      await loadDataFromFirebase();
+
+      if (registeredUsers.some(u => u.username === username)) {
+        errorEl.textContent = 'El usuario ya existe';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const { db, collection, addDoc } = window.firebaseDB;
+        const newUser = { username, fullname, phone, password, role: 'cliente', created_at: new Date().toISOString() };
+        
+        const docRef = await addDoc(collection(db, "users"), newUser);
+        newUser.fb_id = docRef.id;
+        registeredUsers.push(newUser);
+
+        currentUser = { username, role: 'cliente' };
+        showClientDashboard();
+      } catch (error) {
+        errorEl.textContent = 'Error al registrar en la base de datos';
+        errorEl.classList.remove('hidden');
+      }
+    }
+
+    async function login() {
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value.trim();
+      const errorEl = document.getElementById('login-error');
+
+      if (!username || !password) return;
+
+      errorEl.classList.add('hidden');
+      await loadDataFromFirebase(); // Traemos la base de datos fresca
+
+      if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
+        currentUser = { username, role: 'barbero' };
+        showBarberDashboard();
+        return;
+      }
+
+      const user = registeredUsers.find(u => u.username === username && u.password === password);
+      if (user) {
+        currentUser = { username: user.username, role: 'cliente' };
+        showClientDashboard();
+      } else {
+        errorEl.textContent = 'Usuario o contraseña incorrectos';
+        errorEl.classList.remove('hidden');
+      }
+    }
+
+    // ==================== TAB NAVIGATION ====================
+    function showClientDashboard() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('client-dashboard').classList.remove('hidden');
+      document.getElementById('client-name').textContent = currentUser.username;
+      
+      renderServices();
+      renderBarbers();
+      renderDates();
+      renderAppointments();
+      updateLoyaltyPoints();
+    }
+
+    function showBarberDashboard() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('barber-dashboard').classList.remove('hidden');
+      
+      renderAppointments();
+      renderBlockTimes();
+      renderUsersList();
+      updateStats();
+    }
+
+    function logout() {
+      currentUser = null;
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('client-dashboard').classList.add('hidden');
+      document.getElementById('barber-dashboard').classList.add('hidden');
+      document.getElementById('login-username').value = '';
+      document.getElementById('login-password').value = '';
+      switchToLogin();
+    }
+
+    function showClientTab(tab) {
+      const booking = document.getElementById('booking-section');
+      const appts = document.getElementById('appointments-section');
+      
+      document.getElementById('tab-booking').className = tab === 'booking' ? 'flex-1 py-2 px-4 rounded-lg bg-gold-400 text-bark-900 font-medium text-sm transition-all' : 'flex-1 py-2 px-4 rounded-lg bg-bark-700 text-cream/70 font-medium text-sm transition-all hover:bg-bark-600';
+      document.getElementById('tab-appointments').className = tab === 'appointments' ? 'flex-1 py-2 px-4 rounded-lg bg-gold-400 text-bark-900 font-medium text-sm transition-all' : 'flex-1 py-2 px-4 rounded-lg bg-bark-700 text-cream/70 font-medium text-sm transition-all hover:bg-bark-600';
+
+      if (tab === 'booking') { booking.classList.remove('hidden'); appts.classList.add('hidden'); }
+      else { appts.classList.remove('hidden'); booking.classList.add('hidden'); renderAppointments(); }
+    }
+
+    function showBarberTab(tab) {
+      document.getElementById('barber-schedule-section').classList.add('hidden');
+      document.getElementById('barber-settings-section').classList.add('hidden');
+      document.getElementById('barber-users-section').classList.add('hidden');
+      
+      document.getElementById('barber-tab-schedule').className = 'flex-1 py-2 px-4 rounded-lg bg-bark-700 text-cream/70 font-medium text-sm';
+      document.getElementById('barber-tab-settings').className = 'flex-1 py-2 px-4 rounded-lg bg-bark-700 text-cream/70 font-medium text-sm';
+      document.getElementById('barber-tab-users').className = 'flex-1 py-2 px-4 rounded-lg bg-bark-700 text-cream/70 font-medium text-sm';
+
+      document.getElementById(`barber-tab-${tab}`).className = 'flex-1 py-2 px-4 rounded-lg bg-gold-400 text-bark-900 font-medium text-sm';
+      document.getElementById(`barber-${tab}-section`).classList.remove('hidden');
+
+      if(tab === 'schedule') { renderAppointments(); updateStats(); }
+      if(tab === 'settings') renderBlockTimes();
+      if(tab === 'users') renderUsersList();
+    }
+
+    // ==================== RENDERING & BOOKING ====================
+    function selectService(id) {
+      selectedService = services.find(s => s.id === id);
+      document.getElementById('barber-step').classList.remove('hidden');
+      renderServices(); updateSummary();
+    }
+    function selectBarber(id) {
+      selectedBarber = barbers.find(b => b.id === id);
+      document.getElementById('date-step').classList.remove('hidden');
+      renderBarbers(); updateSummary();
+    }
+    function selectDate(date) {
+      selectedDate = date;
+      document.getElementById('time-step').classList.remove('hidden');
+      renderDates(); renderTimeSlots(); updateSummary();
+    }
+    function selectTime(time) {
+      selectedTime = time;
+      document.getElementById('booking-summary').classList.remove('hidden');
+      renderTimeSlots(); updateSummary();
+    }
+
+    async function confirmBooking() {
+      if (!selectedService || !selectedBarber || !selectedDate || !selectedTime) return;
+
+      const btn = document.getElementById('confirm-btn');
+      btn.disabled = true; btn.innerHTML = 'Guardando...';
+
+      const completedAppts = allAppointments.filter(a => a.user_name === currentUser.username && a.status === 'completada').length;
+      const isFreeService = (completedAppts + 1) % 10 === 0;
+
+      const apptData = {
+        type: 'appointment',
+        user_name: currentUser.username,
+        user_role: currentUser.role,
+        barber_id: selectedBarber.id,
+        barber_name: selectedBarber.name,
+        service_id: selectedService.id,
+        service_name: selectedService.name,
+        service_price: isFreeService ? 0 : selectedService.price,
+        service_duration: selectedService.duration,
+        appointment_date: selectedDate,
+        appointment_time: selectedTime,
+        status: 'pendiente',
+        created_at: new Date().toISOString()
+      };
+
+      try {
+        const { db, collection, addDoc } = window.firebaseDB;
+        const docRef = await addDoc(collection(db, "appointments"), apptData);
+        apptData.fb_id = docRef.id;
+        allAppointments.push(apptData);
+        
+        btn.disabled = false; btn.innerHTML = '✂️ Confirmar Cita';
+        
+        if(isFreeService) document.getElementById('loyalty-reward').classList.remove('hidden');
+        else document.getElementById('loyalty-reward').classList.add('hidden');
+        
+        document.getElementById('success-modal').classList.remove('hidden');
+        
+        // Reset selections
+        selectedService = selectedBarber = selectedDate = selectedTime = null;
+        document.getElementById('barber-step').classList.add('hidden');
+        document.getElementById('date-step').classList.add('hidden');
+        document.getElementById('time-step').classList.add('hidden');
+        document.getElementById('booking-summary').classList.add('hidden');
+        
+        renderServices(); renderBarbers(); renderDates();
+        updateLoyaltyPoints();
+      } catch (error) {
+        console.error(error);
+        btn.disabled = false; btn.innerHTML = '✂️ Confirmar Cita';
+      }
+    }
+
+    function renderServices() {
+      document.getElementById('services-grid').innerHTML = services.map(s => `
+        <button onclick="selectService('${s.id}')" class="glass-card rounded-xl p-4 text-left ${selectedService?.id === s.id ? 'border-gold-400 bg-gold-400/10' : ''}">
+          <span class="text-2xl mb-2 block">${s.icon}</span>
+          <h4 class="font-semibold text-sm">${s.name}</h4>
+          <p class="text-gold-400 font-bold mt-1">$${s.price}</p>
+        </button>
+      `).join('');
+    }
+
+    function renderBarbers() {
+      document.getElementById('barbers-list').innerHTML = barbers.map(b => `
+        <button onclick="selectBarber('${b.id}')" class="barber-card w-full glass-card rounded-xl p-4 flex items-center gap-4 ${selectedBarber?.id === b.id ? 'selected' : ''}">
+          <div class="w-14 h-14 bg-bark-600 rounded-full flex items-center justify-center text-2xl">${b.avatar}</div>
+          <div class="flex-1 text-left"><h4 class="font-semibold">${b.name}</h4><p class="text-xs text-cream/60">${b.specialty}</p></div>
+        </button>
+      `).join('');
+    }
+
+    function renderDates() {
+      const dates = [];
+      const today = new Date();
+      for (let i = 0; i < 14; i++) {
+        const d = new Date(today);
+        d.setDate(today.getDate() + i);
+        dates.push(d);
+      }
+      
+      document.getElementById('date-selector').innerHTML = dates.map(d => {
+        const dateStr = d.toISOString().split('T')[0];
+        const isSelected = selectedDate === dateStr;
+        return `<button onclick="selectDate('${dateStr}')" class="flex-shrink-0 w-16 py-3 rounded-xl text-center ${isSelected ? 'bg-gold-400 text-bark-900' : 'bg-bark-700 hover:bg-bark-600'}"><p class="text-xl font-bold">${d.getDate()}</p></button>`;
+      }).join('');
+    }
+
+    function renderTimeSlots() {
+      const startHour = parseInt(document.getElementById('start-hour')?.value || 9);
+      const endHour = parseInt(document.getElementById('end-hour')?.value || 20);
+      const lunchStart = parseInt(document.getElementById('lunch-start')?.value || 13);
+      const lunchEnd = parseInt(document.getElementById('lunch-end')?.value || 14);
+
+      const slots = [];
+      for (let hour = startHour; hour < endHour; hour++) {
+        if (hour >= lunchStart && hour < lunchEnd) continue;
+        
+        ['00', '30'].forEach(min => {
+          const t = `${hour}:${min}`;
+          if (!blockedTimes.includes(t)) {
+             // Verificar si ya está reservada
+             const booked = allAppointments.some(a => a.appointment_date === selectedDate && a.appointment_time === t && a.status === 'pendiente');
+             if(!booked) slots.push(t);
+          }
+        });
+      }
+
+      document.getElementById('time-slots').innerHTML = slots.map(s => `
+        <button onclick="selectTime('${s}')" class="time-slot py-3 rounded-lg text-sm font-medium ${selectedTime === s ? 'selected text-bark-900' : 'bg-bark-700 hover:bg-bark-600'}">${s}</button>
+      `).join('');
+    }
+
+    function updateSummary() {
+      if (selectedService) document.getElementById('summary-service').textContent = selectedService.name;
+      if (selectedBarber) document.getElementById('summary-barber').textContent = selectedBarber.name;
+      if (selectedDate) document.getElementById('summary-date').textContent = selectedDate;
+      if (selectedTime) document.getElementById('summary-time').textContent = selectedTime;
+      if (selectedService) document.getElementById('summary-price').textContent = `$${selectedService.price}`;
+    }
+
+    // ==================== BARBER: HORARIOS (SETTINGS) ====================
+    function renderBlockTimes() {
+      const times = ['9:00', '10:00', '11:00', '12:00', '15:00', '16:00', '17:00', '18:00', '19:00'];
+      document.getElementById('block-times').innerHTML = times.map(t => {
+        const isBlocked = blockedTimes.includes(t);
+        return `<button onclick="toggleBlockTime('${t}')" class="py-2 rounded-lg text-xs font-medium ${isBlocked ? 'bg-red-500/30 text-red-400 border border-red-500/50' : 'bg-bark-700 hover:bg-bark-600'}">${t}</button>`;
+      }).join('');
+    }
+    
+    function toggleBlockTime(time) {
+      if (blockedTimes.includes(time)) blockedTimes = blockedTimes.filter(t => t !== time);
+      else blockedTimes.push(time);
+      renderBlockTimes();
+      renderTimeSlots();
+    }
+
+    // ==================== BARBER: USUARIOS ====================
+    async function createNewUser() {
+      const username = document.getElementById('new-user-input').value.trim();
+      const fullname = document.getElementById('new-user-fullname').value.trim();
+      const phone = document.getElementById('new-user-phone').value.trim();
+      const password = document.getElementById('new-pass-input').value.trim();
+
+      if(!username || !fullname || !password) return;
+
+      try {
+        const { db, collection, addDoc } = window.firebaseDB;
+        const newUser = { username, fullname, phone, password, role: 'cliente', created_at: new Date().toISOString() };
+        
+        const docRef = await addDoc(collection(db, "users"), newUser);
+        newUser.fb_id = docRef.id;
+        registeredUsers.push(newUser);
+        
+        document.getElementById('new-user-input').value = '';
+        document.getElementById('new-user-fullname').value = '';
+        document.getElementById('new-user-phone').value = '';
+        document.getElementById('new-pass-input').value = '';
+        
+        renderUsersList();
+        document.getElementById('success-modal').classList.remove('hidden');
+      } catch(e) { console.error(e); }
+    }
+
+    function renderUsersList() {
+      const container = document.getElementById('users-list');
+      const noUsers = document.getElementById('no-users');
+      
+      const clients = registeredUsers.filter(u => u.role !== 'barbero');
+      
+      if(clients.length === 0) {
+        container.innerHTML = ''; noUsers.classList.remove('hidden'); return;
+      }
+      noUsers.classList.add('hidden');
+      
+      container.innerHTML = clients.map(u => `
+        <div class="glass-card rounded-xl p-4 flex justify-between items-center">
+          <div>
+            <p class="font-semibold text-cream">${u.fullname}</p>
+            <p class="text-xs text-cream/60">@${u.username} | 📱 ${u.phone}</p>
+          </div>
+          <button onclick="deleteUser('${u.fb_id}')" class="p-2 bg-red-500/20 text-red-400 rounded-lg">Eliminar</button>
+        </div>
+      `).join('');
+    }
+
+    async function deleteUser(fb_id) {
+      if(!confirm("¿Seguro que deseas eliminar este cliente y sus citas?")) return;
+      
+      try {
+        const { db, doc, deleteDoc } = window.firebaseDB;
+        await deleteDoc(doc(db, "users", fb_id));
+        registeredUsers = registeredUsers.filter(u => u.fb_id !== fb_id);
+        renderUsersList();
+      } catch(e) { console.error(e); }
+    }
+
+    // ==================== APPOINTMENTS LIST & ACTIONS ====================
+    function renderAppointments() {
+      if (!currentUser) return;
+      const isClient = currentUser.role === 'cliente';
+      const containerId = isClient ? 'client-appointments' : 'barber-appointments';
+      const noApptsId = isClient ? 'no-appointments' : 'no-barber-appointments';
+      
+      const container = document.getElementById(containerId);
+      const noAppts = document.getElementById(noApptsId);
+      
+      let apptsToShow = allAppointments;
+      if (isClient) {
+        apptsToShow = apptsToShow.filter(a => a.user_name === currentUser.username);
+      } else {
+        const today = new Date().toISOString().split('T')[0];
+        apptsToShow = apptsToShow.filter(a => a.appointment_date === today);
+      }
+
+      if (apptsToShow.length === 0) {
+        container.innerHTML = ''; noAppts.classList.remove('hidden'); return;
+      }
+      
+      noAppts.classList.add('hidden');
+      container.innerHTML = apptsToShow.map(a => {
+        const isPending = a.status === 'pendiente';
+        const color = isPending ? 'text-yellow-400' : (a.status === 'completada' ? 'text-green-400' : 'text-red-400');
+        
+        let buttons = '';
+        if (isClient && isPending) {
+          buttons = `<button onclick="askCancelAppointment('${a.fb_id}')" class="mt-3 w-full py-2 bg-red-500/20 text-red-400 rounded-lg text-sm">Cancelar Cita</button>`;
+        } else if (!isClient && isPending) {
+          buttons = `
+            <div class="flex gap-2 mt-3">
+              <button onclick="changeAppointmentStatus('${a.fb_id}', 'completada')" class="flex-1 py-2 bg-green-500/20 text-green-400 rounded-lg text-sm">Completar</button>
+              <button onclick="askCancelAppointment('${a.fb_id}')" class="flex-1 py-2 bg-red-500/20 text-red-400 rounded-lg text-sm">Cancelar</button>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="glass-card rounded-xl p-4">
+            <div class="flex justify-between items-start mb-2">
+              <div>
+                <h4 class="font-semibold">${a.service_name}</h4>
+                <p class="text-sm text-cream/60">${isClient ? `con ${a.barber_name}` : `Cliente: ${a.user_name}`}</p>
+              </div>
+              <span class="${color} font-medium text-xs uppercase">${a.status}</span>
+            </div>
+            <p class="text-xs text-cream/70">📅 ${a.appointment_date} ⏰ ${a.appointment_time}</p>
+            ${buttons}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function changeAppointmentStatus(fb_id, newStatus) {
+      try {
+        const { db, doc, updateDoc } = window.firebaseDB;
+        await updateDoc(doc(db, "appointments", fb_id), { status: newStatus });
+        
+        const appt = allAppointments.find(a => a.fb_id === fb_id);
+        if(appt) appt.status = newStatus;
+        
+        renderAppointments();
+        updateStats();
+      } catch(e) { console.error(e); }
+    }
+
+    function askCancelAppointment(id) {
+      appointmentToCancel = id;
+      document.getElementById('cancel-modal').classList.remove('hidden');
+    }
+
+    async function confirmCancelAppointment() {
+      if(!appointmentToCancel) return;
+      await changeAppointmentStatus(appointmentToCancel, 'cancelada');
+      closeModals();
+    }
+
+    function closeModals() {
+      document.getElementById('success-modal').classList.add('hidden');
+      document.getElementById('cancel-modal').classList.add('hidden');
+      appointmentToCancel = null;
+    }
+
+    function updateStats() {
+      if(!currentUser || currentUser.role === 'cliente') return;
+      const today = new Date().toISOString().split('T')[0];
+      const todayAppts = allAppointments.filter(a => a.appointment_date === today);
+      
+      const pending = todayAppts.filter(a => a.status === 'pendiente').length;
+      const completed = todayAppts.filter(a => a.status === 'completada');
+      const earnings = completed.reduce((sum, a) => sum + (a.service_price || 0), 0);
+
+      document.getElementById('today-appointments').textContent = todayAppts.length;
+      document.getElementById('today-earnings').textContent = `$${earnings}`;
+      document.getElementById('pending-count').textContent = pending;
+    }
+
+    function updateLoyaltyPoints() {
+      if (!currentUser || currentUser.role !== 'cliente') return;
+      const completed = allAppointments.filter(a => a.user_name === currentUser.username && a.status === 'completada').length;
+      document.getElementById('loyalty-points').textContent = `${completed % 10}/10`;
+    }
+
+  </script>
+ </body>
+</html>
